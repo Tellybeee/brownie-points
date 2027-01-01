@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tellybee’s brownie points</title>
+<meta name="description" content="Redeem for hugs, hats and other treasures.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#12100c">
+<meta property="og:title" content="Tellybee’s brownie points">
+<meta property="og:description" content="Redeem for hugs, hats and other treasures.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ninjayc.github.io/brownie-points/assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="preload" href="assets/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="page">
+  <header class="hero">
+    <h1>Tellybee’s<br>brownie points</h1>
+    <p class="balance"><span id="balance" class="foil">8</span><span class="pts">to spend</span></p>
+    <canvas id="heroSpin" class="spin" width="440" height="440" role="img" aria-label="A solid gold brownie with a bite taken out. Drag to spin."></canvas>
+  </header>
+
+  <section id="goalCard" class="goal" aria-live="polite"></section>
+
+  <section>
+    <h2>The vault</h2>
+    <div id="menu" class="menu"></div>
+  </section>
+
+  <section id="history" hidden>
+    <h2>Your vouchers</h2>
+    <ul id="historyList" class="history"></ul>
+  </section>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetName">
+  <button class="close" id="closeSheet" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+  <div id="stepPick" class="step">
+    <canvas id="itemSpin" class="spin" width="440" height="440" role="img"></canvas>
+    <h3 id="sheetName"></h3>
+    <p id="sheetLine" class="line"></p>
+    <p id="sheetMath" class="math"></p>
+    <button id="redeem" class="btn"></button>
+    <button id="pin" class="btn quiet"></button>
+  </div>
+  <div id="stepVoucher" class="step" hidden>
+    <div class="voucher" id="voucher">
+      <div class="stub">
+        <p class="vsmall">Good for</p>
+        <p class="vname" id="vName"></p>
+        <p class="vsmall" id="vMeta"></p>
+      </div>
+      <img id="vImg" alt="">
+    </div>
+    <p class="line">Send the text to make it official.</p>
+    <button id="send" class="btn">Text to claim</button>
+    <button id="cancel" class="btn quiet">Never mind, keep my points</button>
+  </div>
+</dialog>
+<canvas id="crumbs" aria-hidden="true"></canvas>
+<script src="app.js"></script>
+</body>
+</html>
