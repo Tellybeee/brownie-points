@@ -1,12 +1,16 @@
 // ---------- the menu: change names, prices or jokes here ----------
 const MENU = [
-  { id: 'belay',     name: 'A climbing belay', says: '1 climbing belay',  cost: 1,   line: 'You climb. I hold the rope.' },
-  { id: 'dandelion', name: 'A dandelion',      says: '1 dandelion',       cost: 3,   line: 'Comes with one wish.' },
-  { id: 'hug',       name: 'A hug',            says: '1 hug',             cost: 10,  line: 'Full squeeze.' },
-  { id: 'brownie',   name: 'A brownie',        says: '1 brownie',         cost: 10,  line: 'The edible kind.' },
-  { id: 'hat',       name: 'Cowboy hat',       says: '1 cowboy hat',      cost: 40,  line: 'Yeehaw included.' },
-  { id: 'gloves',    name: 'Belay gloves',     says: 'belay gloves',      cost: 90,  line: 'For catching falls in style.' },
-  { id: 'ticket',    name: 'A concert ticket', says: '1 ticket to a local concert', cost: 150, line: 'A local show, live and loud.' }
+  { id: 'dandelion',  name: 'A dandelion',              says: '1 dandelion',                cost: 1,   line: 'Comes with one wish.' },
+  { id: 'beta',       name: 'Beta on demand',           says: 'beta on demand',             cost: 2,   line: 'Unsolicited beta is still free.' },
+  { id: 'belay',      name: 'A full belay session',     says: 'a full belay session',       cost: 3,   line: 'You climb. I hold the rope.' },
+  { id: 'compliment', name: 'One shameless compliment', says: 'one shameless compliment',   cost: 5,   line: 'Probably about your grip strength.' },
+  { id: 'hug',        name: 'A hug',                    says: '1 hug',                      cost: 10,  line: 'Full squeeze.' },
+  { id: 'tacos',      name: 'Post-climb tacos',         says: 'post-climb tacos',           cost: 25,  line: 'Chalky hands welcome.' },
+  { id: 'massage',    name: 'Forearm massage',          says: '1 forearm massage',          cost: 30,  line: 'For pump relief. Obviously.' },
+  { id: 'hat',        name: 'Cowboy hat',               says: '1 cowboy hat',               cost: 40,  line: 'Yeehaw included.' },
+  { id: 'mystery',    name: '???',                      says: 'the ??? box',                cost: 69,  line: 'Nice.' },
+  { id: 'gloves',     name: 'Belay gloves',             says: 'belay gloves',               cost: 90,  line: 'For catching falls in style.' },
+  { id: 'ticket',     name: 'A concert ticket',         says: '1 ticket to a local concert', cost: 150, line: 'A local show, live and loud.' }
 ];
 // Kept in pieces so simple number-collecting bots don't find it.
 const TEXT_TO = ['+1', '505', '331', '9781'];
@@ -153,13 +157,15 @@ function open(m) {
   $('stepPick').hidden = false; $('stepVoucher').hidden = true;
   $('itemSpin').setAttribute('aria-label', `${m.name}, in gold. Drag to spin.`);
   $('sheetName').textContent = m.name; $('sheetLine').textContent = m.line;
-  const b = n => el('b', { textContent: n });
-  $('sheetMath').replaceChildren(...(can ? ['You have ', b(have), ', you’ll keep ', b(have - m.cost)] : [b(left), ` more ${left === 1 ? 'point' : 'points'} to go`]));
+  $('haveNow').textContent = pts(have); $('costNow').textContent = pts(m.cost);
+  $('sheetMath').textContent = can ? `You’ll keep ${pts(have - m.cost)}` : `${left} to go`;
+  const fill = $('sheetBar');
+  fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = '';
   $('redeem').hidden = !can; $('redeem').textContent = `Redeem for ${pts(m.cost)}`;
   const pinned = saved.pick === m.id;
   $('pin').hidden = can; $('pin').className = 'btn quiet solid';
   $('pin').textContent = pinned ? 'Stop saving for this' : 'Save up for this';
-  $('sheet').showModal(); document.body.classList.add('locked'); hero.stop(); turntable.show(m.id);
+  $('sheet').showModal(); requestAnimationFrame(() => { fill.style.width = `${Math.min(100, have / m.cost * 100)}%`; }); document.body.classList.add('locked'); hero.stop(); turntable.show(m.id);
 }
 $('redeem').onclick = () => {
   const m = current;
