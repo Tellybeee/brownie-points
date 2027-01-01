@@ -6,7 +6,7 @@ const MENU = [
   { id: 'brownie',   name: 'A brownie',        says: '1 brownie',         cost: 10,  line: 'The edible kind.' },
   { id: 'hat',       name: 'Cowboy hat',       says: '1 cowboy hat',      cost: 40,  line: 'Yeehaw included.' },
   { id: 'gloves',    name: 'Belay gloves',     says: 'belay gloves',      cost: 90,  line: 'For catching falls in style.' },
-  { id: 'tickets',   name: 'Concert tickets',  says: 'tickets to a local concert', cost: 150, line: 'A local show, live and loud.' }
+  { id: 'ticket',    name: 'A concert ticket', says: '1 ticket to a local concert', cost: 150, line: 'A local show, live and loud.' }
 ];
 // Kept in pieces so simple number-collecting bots don't find it.
 const TEXT_TO = ['+1', '505', '331', '9781'];
@@ -16,8 +16,9 @@ const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'brownie-points';
 let given = 8;                                  // replaced by points.json
-let saved = { spent: [], base: null, goal: 'hug' };
+let saved = { spent: [], base: null, pick: null };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+saved.spent = saved.spent.filter(s => MENU.some(m => m.id === s.id));
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
 const find = id => MENU.find(m => m.id === id);
 // Redemptions sent since the last time points.json changed are held back here.
@@ -27,44 +28,49 @@ const pts = n => `${n} point${n === 1 ? '' : 's'}`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const pic = id => el('img', { src: `assets/${id}.webp`, alt: '', width: 440, height: 440 });
 
-// ---------- drag-to-spin gold objects ----------
-function spinner(canvas, drift) {
-  const g = canvas.getContext('2d'), N = 36, S = 440;
-  let img = null, at = 0, v = 0, last = 0, x = null, raf = 0, shown = -1;
-  const draw = () => {
-    if (!img) return;
-    const k = ((Math.round(at) % N) + N) % N;
-    if (k === shown) return;
-    shown = k;
-    g.clearRect(0, 0, S, S);
-    img.spin ? g.drawImage(img, k % 6 * S, Math.floor(k / 6) * S, S, S, 0, 0, S, S) : g.drawImage(img, 0, 0, S, S);
-  };
+// ---------- live 3D gold objects ----------
+const gold = import('./assets/gold.js');
+function spinner(canvas, secondsPerTurn) {
+  const drift = calm ? 0 : Math.PI * 2 / secondsPerTurn;     // radians per second
+  let stage = null, want = null, ready = false, on = false, seen = true, raf = 0, last = 0, at = 0, v = drift, x = null, grip = 0;
   const tick = t => {
-    const dt = Math.min(50, t - last || 16); last = t;
-    if (x === null) { const rest = calm ? 0 : drift; v += (rest - v) * Math.min(1, dt / 500); at += v * dt; }
-    draw();
+    raf = 0;
+    if (!on || !seen) return;
+    const dt = Math.min(.05, last ? (t - last) / 1000 : .016); last = t;
+    if (x === null) { v += (drift - v) * (1 - Math.exp(-dt / .7)); at += v * dt; }
+    else v *= Math.exp(-dt / .12);                          // holding still, then letting go, doesn't fling it
+    if (ready) { stage.draw(at); canvas.style.backgroundImage = ''; }
     raf = requestAnimationFrame(tick);
   };
-  canvas.addEventListener('pointerdown', e => { x = e.clientX; v = 0; canvas.setPointerCapture(e.pointerId); });
+  const run = () => { if (on && seen && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
+  canvas.addEventListener('pointerdown', e => { x = e.clientX; grip = e.timeStamp; v = 0; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (x === null) return;
-    const d = (e.clientX - x) * .11; x = e.clientX; at += d; v = Math.max(-.06, Math.min(.06, d / 16));
+    const d = (e.clientX - x) * .0115, dt = Math.max(.004, (e.timeStamp - grip) / 1000);
+    x = e.clientX; grip = e.timeStamp; at += d; v = Math.max(-9, Math.min(9, v * .5 + d / dt * .5));
   });
   const up = () => { x = null; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  let want;
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(canvas);
   return {
-    show(id) {
-      want = id; at = 0; v = calm ? 0 : .045; shown = -1; img = null; g.clearRect(0, 0, S, S);
-      const still = new Image(); still.onload = () => { if (want === id && !img) { img = still; shown = -1; } }; still.src = `assets/${id}.webp`;
-      const all = new Image(); all.spin = true;
-      all.onload = () => { if (want === id) { img = all; shown = -1; } }; all.src = `assets/${id}-spin.webp`;
-      cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
+    async show(id) {
+      on = true;
+      if (want === id && ready) { run(); return; }
+      want = id; ready = false; at = 0; v = drift;
+      if (stage) stage.r.clear();
+      canvas.style.backgroundImage = `url(assets/${id}.webp)`;   // still picture until the 3D one is ready
+      try {
+        const { Stage } = await gold;
+        stage ??= new Stage(canvas);
+        stage.size(Math.round(Math.min(2, devicePixelRatio || 1) * (canvas.clientWidth || 300)));
+        await stage.load(id);
+        if (want === id) { at = 0; ready = true; run(); }
+      } catch (e) { console.warn('Showing a still picture instead of 3D.', e); }
     },
-    stop() { cancelAnimationFrame(raf); }
+    stop() { on = false; }
   };
 }
-const hero = spinner($('heroSpin'), .006), turntable = spinner($('itemSpin'), .009);
+const hero = spinner($('heroSpin'), 24), turntable = spinner($('itemSpin'), 16);
 
 // ---------- gold crumbs ----------
 function crumbs(n = 90) {
@@ -105,15 +111,19 @@ function paint() {
   const have = balance();
   countTo(have);
 
-  const goal = find(saved.goal) || find('hug'), left = goal.cost - have;
-  const bar = el('i'); bar.style.width = `${Math.min(100, have / goal.cost * 100)}%`;
-  const card = el('button', { onclick: () => open(goal) },
-    el('div', { className: 'row' },
-      el('div', {}, el('p', { className: 'why', textContent: left > 0 ? 'Saving up for' : 'You did it. Ready to redeem' }), el('p', { className: 'what', textContent: goal.name })),
-      pic(goal.id)),
-    el('div', { className: 'bar' }, bar),
-    el('p', { className: 'ends' }, el('span', { textContent: pts(have) }), el('span', { textContent: left > 0 ? `${left} to go` : `Costs ${goal.cost}` })));
-  $('goalCard').replaceChildren(card);
+  const goal = find(saved.pick);
+  $('goalCard').hidden = !goal;
+  if (goal) {
+    const left = goal.cost - have;
+    const bar = el('i'); bar.style.width = `${Math.min(100, have / goal.cost * 100)}%`;
+    const card = el('button', { onclick: () => open(goal) },
+      el('div', { className: 'row' },
+        el('div', {}, el('p', { className: 'why', textContent: left > 0 ? 'Saving up for' : 'You did it. Ready to redeem' }), el('p', { className: 'what', textContent: goal.name })),
+        pic(goal.id)),
+      el('div', { className: 'bar' }, bar),
+      el('p', { className: 'ends' }, el('span', { textContent: pts(have) }), el('span', { textContent: left > 0 ? `${left} to go` : `Costs ${goal.cost}` })));
+    $('goalCard').replaceChildren(card);
+  }
 
   $('menu').replaceChildren(...MENU.map((m, i) => {
     const can = have >= m.cost, wide = i === MENU.length - 1;
@@ -146,9 +156,9 @@ function open(m) {
   const b = n => el('b', { textContent: n });
   $('sheetMath').replaceChildren(...(can ? ['You have ', b(have), ', you’ll keep ', b(have - m.cost)] : [b(left), ` more ${left === 1 ? 'point' : 'points'} to go`]));
   $('redeem').hidden = !can; $('redeem').textContent = `Redeem for ${pts(m.cost)}`;
-  const pinned = saved.goal === m.id;
+  const pinned = saved.pick === m.id;
   $('pin').hidden = can; $('pin').className = 'btn quiet solid';
-  $('pin').textContent = pinned ? 'You’re saving for this' : 'Save up for this';
+  $('pin').textContent = pinned ? 'Stop saving for this' : 'Save up for this';
   $('sheet').showModal(); document.body.classList.add('locked'); hero.stop(); turntable.show(m.id);
 }
 $('redeem').onclick = () => {
@@ -171,7 +181,7 @@ $('send').onclick = () => {
 };
 const close = () => $('sheet').close();
 $('cancel').onclick = close; $('closeSheet').onclick = close;
-$('pin').onclick = () => { saved.goal = current.id; keep(); close(); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
+$('pin').onclick = () => { saved.pick = saved.pick === current.id ? null : current.id; keep(); close(); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); };
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) close(); });
 $('sheet').addEventListener('close', () => { document.body.classList.remove('locked'); turntable.stop(); hero.show('brownie'); paint(); });
 
